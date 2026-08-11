@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Explorador de instalación — Edge AI en Jetson Orin Nano</title>
+<style>
+:root{
+  --paper:#EEF1F4; --sheet:#FFFFFF; --ink:#16202B; --ink-2:#41505F; --ink-3:#7D8C9A;
+  --rule:#D3DAE1; --rule-2:#E6EBEF;
+  --copper:#A65B2A; --copper-soft:#F6EBE2;
+  --cold:#1E6E8C; --cold-soft:#E4F0F5;
+  --ok:#3E7C3E; --ok-soft:#EAF2E7;
+  --warn:#9A6B12; --warn-soft:#F8F0DD;
+  --crit:#A93728; --crit-soft:#F8E7E4;
+  --shadow:0 1px 2px rgba(22,32,43,.06), 0 8px 24px -12px rgba(22,32,43,.18);
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#0D151D; --sheet:#141F2A; --ink:#E4EBF2; --ink-2:#A6B5C2; --ink-3:#71828F;
+    --rule:#26333F; --rule-2:#1C2833;
+    --copper:#D48A55; --copper-soft:#2A1E15;
+    --cold:#5CB3D4; --cold-soft:#122630;
+    --ok:#79B369; --ok-soft:#16240F;
+    --warn:#D4A542; --warn-soft:#2A2110;
+    --crit:#E0705E; --crit-soft:#2C1614;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0D151D; --sheet:#141F2A; --ink:#E4EBF2; --ink-2:#A6B5C2; --ink-3:#71828F;
+  --rule:#26333F; --rule-2:#1C2833;
+  --copper:#D48A55; --copper-soft:#2A1E15;
+  --cold:#5CB3D4; --cold-soft:#122630;
+  --ok:#79B369; --ok-soft:#16240F;
+  --warn:#D4A542; --warn-soft:#2A2110;
+  --crit:#E0705E; --crit-soft:#2C1614;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.7);
+}
+:root[data-theme="light"]{
+  --paper:#EEF1F4; --sheet:#FFFFFF; --ink:#16202B; --ink-2:#41505F; --ink-3:#7D8C9A;
+  --rule:#D3DAE1; --rule-2:#E6EBEF;
+  --copper:#A65B2A; --copper-soft:#F6EBE2;
+  --cold:#1E6E8C; --cold-soft:#E4F0F5;
+  --ok:#3E7C3E; --ok-soft:#EAF2E7;
+  --warn:#9A6B12; --warn-soft:#F8F0DD;
+  --crit:#A93728; --crit-soft:#F8E7E4;
+  --shadow:0 1px 2px rgba(22,32,43,.06), 0 8px 24px -12px rgba(22,32,43,.18);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--paper); color:var(--ink); font-family:var(--sans);
+  font-size:15px; line-height:1.6; -webkit-font-smoothing:antialiased;
+  background-image:linear-gradient(var(--rule-2) 1px,transparent 1px),
+                   linear-gradient(90deg,var(--rule-2) 1px,transparent 1px);
+  background-size:28px 28px;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px 90px}
+
+/* ── header ───────────────────────────── */
+header{padding:44px 0 26px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--copper);margin-bottom:12px}
+h1{font-size:clamp(28px,4.6vw,44px);line-height:1.08;letter-spacing:-.025em;font-weight:700;
+  text-wrap:balance;max-width:20ch}
+.lede{margin-top:14px;font-size:17px;color:var(--ink-2);max-width:62ch;text-wrap:pretty}
+.hint{margin-top:18px;display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);
+  font-size:12px;color:var(--ink-2);background:var(--copper-soft);border:1px solid var(--copper);
+  padding:7px 13px;border-radius:2px}
+.hint span{width:7px;height:7px;border-radius:50%;background:var(--copper);flex:none;
+  animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.72)}}
+
+/* ── nav ──────────────────────────────── */
+nav{position:sticky;top:0;z-index:40;background:var(--paper);border-bottom:1px solid var(--rule);
+  margin-bottom:34px}
+.navin{max-width:1180px;margin:0 auto;padding:0 20px;display:flex;gap:2px;overflow-x:auto;
+  scrollbar-width:none}
+.navin::-webkit-scrollbar{display:none}
+nav a{font-family:var(--mono);font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-3);text-decoration:none;padding:14px 13px;white-space:nowrap;
+  border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+nav a:hover,nav a:focus-visible{color:var(--ink)}
+nav a.on{color:var(--copper);border-bottom-color:var(--copper)}
+
+/* ── sections ─────────────────────────── */
+section{margin-bottom:64px;scroll-margin-top:64px}
+.shead{display:flex;align-items:baseline;gap:14px;border-bottom:1.5px solid var(--ink);
+  padding-bottom:9px;margin-bottom:8px;flex-wrap:wrap}
+.stag{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:#fff;background:var(--ink);
+  padding:3px 8px;border-radius:2px;flex:none}
+.shead h2{font-size:clamp(19px,2.6vw,25px);letter-spacing:-.02em;font-weight:700;line-height:1.15}
+.sdesc{color:var(--ink-2);font-size:14.5px;margin-bottom:22px;max-width:70ch;text-wrap:pretty}
+
+.panelgrid{display:grid;grid-template-columns:1.35fr 1fr;gap:22px;align-items:start}
+@media (max-width:860px){.panelgrid{grid-template-columns:1fr}}
+
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:3px;box-shadow:var(--shadow)}
+.card-p{padding:18px}
+
+/* ── interactive svg ──────────────────── */
+.stage{padding:14px}
+.stage svg{width:100%;height:auto;display:block}
+.hot{cursor:pointer;outline:none}
+.hot .ring{fill:none;stroke:var(--copper);stroke-width:1.6;opacity:0;transition:opacity .18s,r .18s}
+.hot .dot{fill:var(--copper);transition:r .18s}
+.hot:hover .ring,.hot:focus-visible .ring,.hot.sel .ring{opacity:1}
+.hot.sel .dot{fill:var(--cold)}
+.hot.sel .ring{stroke:var(--cold)}
+.hot text{font-family:var(--mono);font-size:9px;fill:var(--ink-2);pointer-events:none}
+.hot.sel text{fill:var(--cold);font-weight:700}
+
+/* ── detail ───────────────────────────── */
+.detail{position:sticky;top:78px}
+.dtag{font-family:var(--mono);font-size:11px;letter-spacing:.13em;color:var(--copper);
+  display:block;margin-bottom:5px}
+.detail h3{font-size:19px;letter-spacing:-.015em;line-height:1.2;margin-bottom:10px}
+.drow{display:flex;gap:12px;padding:9px 0;border-bottom:1px dotted var(--rule);font-size:13.5px}
+.drow:last-of-type{border-bottom:none}
+.drow dt{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--ink-3);flex:0 0 108px;padding-top:2px}
+.drow dd{color:var(--ink-2);flex:1;min-width:0}
+.dprice{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--ink);
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.dnote{margin-top:14px;padding:11px 13px;background:var(--warn-soft);border-left:2.5px solid var(--warn);
+  border-radius:0 3px 3px 0;font-size:13px;color:var(--ink-2)}
+.dnote b{color:var(--ink)}
+.empty{color:var(--ink-3);font-size:14px;text-align:center;padding:40px 20px;font-family:var(--mono)}
+
+/* ── instrument grid ──────────────────── */
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:12px}
+.ins{background:var(--sheet);border:1px solid var(--rule);border-radius:3px;padding:13px;
+  cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;
+  gap:9px;transition:border-color .16s,transform .16s,box-shadow .16s}
+.ins:hover,.ins:focus-visible{border-color:var(--copper);transform:translateY(-2px);box-shadow:var(--shadow)}
+.ins.sel{border-color:var(--cold);border-width:1.5px;background:var(--cold-soft)}
+.ins svg{width:100%;height:56px;display:block}
+.ins .tag{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--copper)}
+.ins.sel .tag{color:var(--cold)}
+.ins .nm{font-size:13.5px;font-weight:650;line-height:1.25;letter-spacing:-.01em}
+.ins .sub{font-size:11.5px;color:var(--ink-3);line-height:1.35}
+.ins .pz{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);margin-top:auto;
+  font-variant-numeric:tabular-nums}
+
+/* ── tabs ─────────────────────────────── */
+.tabs{display:flex;gap:0;margin-bottom:16px;border-bottom:1px solid var(--rule)}
+.tab{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;
+  background:none;border:none;border-bottom:2px solid transparent;color:var(--ink-3);
+  padding:9px 15px;cursor:pointer;transition:color .15s,border-color .15s}
+.tab:hover,.tab:focus-visible{color:var(--ink)}
+.tab.on{color:var(--cold);border-bottom-color:var(--cold)}
+
+/* ── calculator ───────────────────────── */
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media (max-width:760px){.calc{grid-template-columns:1fr}}
+.field{margin-bottom:18px}
+.field label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ink-3);margin-bottom:7px}
+.stepper{display:flex;align-items:center;gap:0;border:1px solid var(--rule);border-radius:3px;
+  overflow:hidden;width:fit-content}
+.stepper button{width:38px;height:38px;border:none;background:var(--sheet);color:var(--ink);
+  font-size:19px;cursor:pointer;font-family:var(--mono);line-height:1;transition:background .14s}
+.stepper button:hover,.stepper button:focus-visible{background:var(--copper-soft);color:var(--copper)}
+.stepper .val{width:64px;text-align:center;font-family:var(--mono);font-size:17px;font-weight:700;
+  background:var(--sheet);font-variant-numeric:tabular-nums;padding:0 4px}
+.bill{font-family:var(--mono);font-size:13px}
+.bline{display:flex;justify-content:space-between;gap:14px;padding:7px 0;
+  border-bottom:1px dotted var(--rule);font-variant-numeric:tabular-nums}
+.bline span:first-child{color:var(--ink-2)}
+.btotal{display:flex;justify-content:space-between;gap:14px;padding:14px 0 0;margin-top:6px;
+  border-top:1.5px solid var(--ink);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;
+  align-items:baseline}
+.btotal .n{font-size:26px;letter-spacing:-.02em}
+
+/* ── compare ──────────────────────────── */
+.scroller{overflow-x:auto;border:1px solid var(--rule);border-radius:3px;background:var(--sheet)}
+table{border-collapse:collapse;width:100%;min-width:660px;font-size:13.5px}
+th{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);text-align:left;padding:11px 13px;border-bottom:1.5px solid var(--ink);
+  white-space:nowrap}
+td{padding:11px 13px;border-bottom:1px solid var(--rule-2);vertical-align:top;color:var(--ink-2)}
+tr:last-child td{border-bottom:none}
+td:first-child{color:var(--ink);font-weight:650}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.pick td{background:var(--ok-soft)}
+tr.no td{background:var(--crit-soft)}
+.chip{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.07em;
+  padding:2px 7px;border-radius:2px;white-space:nowrap}
+.chip.ok{background:var(--ok);color:#fff}
+.chip.no{background:var(--crit);color:#fff}
+
+/* ── glossary ─────────────────────────── */
+.g{border-bottom:1.5px dotted var(--copper);cursor:help;font-weight:inherit;color:inherit}
+.g:hover{background:var(--copper-soft)}
+#pop{position:absolute;z-index:90;max-width:290px;background:var(--ink);color:#fff;
+  padding:11px 13px;border-radius:3px;font-size:13px;line-height:1.5;box-shadow:var(--shadow);
+  opacity:0;pointer-events:none;transition:opacity .14s;transform:translateY(-4px)}
+#pop.on{opacity:1}
+#pop b{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.11em;
+  text-transform:uppercase;color:var(--copper);margin-bottom:4px}
+
+footer{border-top:1px solid var(--rule);padding-top:20px;color:var(--ink-3);font-size:12.5px;
+  max-width:78ch}
+:focus-visible{outline:2px solid var(--cold);outline-offset:2px;border-radius:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+
+<nav><div class="navin">
+  <a href="#nodo" class="on">01 · El nodo</a>
+  <a href="#instrumentos">02 · Instrumentos</a>
+  <a href="#implantacion">03 · Dónde va cada cosa</a>
+  <a href="#presupuesto">04 · Presupuesto</a>
+  <a href="#placa">05 · Por qué esta placa</a>
+</div></nav>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Hoja de instalación · Edge AI</div>
+  <h1>Qué se instala, dónde va y cuánto cuesta</h1>
+  <p class="lede">Todo el equipamiento de los dos casos —comportamiento en tienda y control de cuartos
+    fríos— en una sola hoja. Cada pieza está dibujada y etiquetada; al pulsarla se abre qué mide,
+    dónde se monta, por qué esa y no otra, y el error que se comete siempre al instalarla.</p>
+  <div class="hint"><span></span>Pulsa cualquier punto naranja, tarjeta o palabra subrayada</div>
+</header>
+
+<!-- ═══ 01 ═══ -->
+<section id="nodo">
+  <div class="shead"><span class="stag">01</span><h2>El nodo: lo que va dentro del armario</h2></div>
+  <p class="sdesc">Un solo armario por sitio. Dentro va el computador que piensa, el conmutador que
+    alimenta las cámaras por el mismo cable de red, y la batería que hace que un corte de luz no se
+    lleve por delante el evento crítico. Pulsa cada punto del plano.</p>
+
+  <div class="panelgrid">
+    <div class="card stage">
+      <svg viewBox="0 0 560 372" role="img" aria-label="Plano del armario de instalación">
+        <rect x="10" y="10" width="400" height="352" rx="4" fill="none" stroke="currentColor" stroke-width="2" opacity=".85"/>
+        <text x="20" y="356" font-family="ui-monospace,monospace" font-size="10.5" fill="currentColor" opacity=".55" letter-spacing="1.2">ARMARIO IP54 · 400 × 400 × 200 mm</text>
+
+        <!-- carril DIN -->
+        <rect x="30" y="52" width="360" height="7" fill="currentColor" opacity=".16"/>
+        <rect x="38" y="44" width="96" height="40" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".55"/>
+        <rect x="46" y="52" width="80" height="14" fill="currentColor" opacity=".72"/>
+        <rect x="146" y="44" width="78" height="40" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".55"/>
+        <rect x="236" y="44" width="150" height="40" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".55"/>
+
+        <!-- switch -->
+        <rect x="30" y="104" width="360" height="46" rx="3" fill="currentColor" opacity=".9"/>
+        <g fill="var(--paper)"><rect x="46" y="120" width="22" height="15"/><rect x="76" y="120" width="22" height="15"/>
+          <rect x="106" y="120" width="22" height="15"/><rect x="136" y="120" width="22" height="15"/>
+          <rect x="166" y="120" width="22" height="15"/></g>
+
+        <!-- jetson -->
+        <rect x="30" y="172" width="360" height="112" rx="4" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".7"/>
+        <rect x="128" y="192" width="164" height="72" rx="3" fill="currentColor" opacity=".14"/>
+        <g stroke="currentColor" stroke-width="1" opacity=".4">
+          <line x1="138" y1="194" x2="138" y2="262"/><line x1="148" y1="194" x2="148" y2="262"/>
+          <line x1="158" y1="194" x2="158" y2="262"/><line x1="262" y1="194" x2="262" y2="262"/>
+          <line x1="272" y1="194" x2="272" y2="262"/><line x1="282" y1="194" x2="282" y2="262"/></g>
+        <circle cx="210" cy="228" r="26" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".55"/>
+        <circle cx="210" cy="228" r="8" fill="currentColor" opacity=".4"/>
+        <rect x="46" y="196" width="60" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".5"/>
+        <rect x="46" y="216" width="60" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".5"/>
+
+        <!-- prensaestopas -->
+        <g fill="none" stroke="currentColor" stroke-width="1.3" opacity=".5">
+          <circle cx="80" cy="330" r="11"/><circle cx="140" cy="330" r="11"/><circle cx="200" cy="330" r="11"/>
+          <circle cx="260" cy="330" r="11"/><circle cx="320" cy="330" r="11"/></g>
+
+        <!-- hotspots -->
+        <g class="hot" data-k="jetson" tabindex="0" role="button" aria-label="Jetson Orin Nano">
+          <line x1="210" y1="228" x2="452" y2="228" stroke="currentColor" stroke-width=".9" opacity=".3"/>
+          <circle class="ring" cx="210" cy="228" r="15"/><circle class="dot" cx="210" cy="228" r="5.5"/>
+          <text x="460" y="232">NE-00 · JETSON</text>
+        </g>
+        <g class="hot" data-k="switch" tabindex="0" role="button" aria-label="Switch PoE">
+          <line x1="330" y1="127" x2="452" y2="127" stroke="currentColor" stroke-width=".9" opacity=".3"/>
+          <circle class="ring" cx="330" cy="127" r="15"/><circle class="dot" cx="330" cy="127" r="5.5"/>
+          <text x="460" y="131">SW-01 · SWITCH PoE</text>
+        </g>
+        <g class="hot" data-k="ups" tabindex="0" role="button" aria-label="Fuente y batería">
+          <line x1="311" y1="64" x2="452" y2="64" stroke="currentColor" stroke-width=".9" opacity=".3"/>
+          <circle class="ring" cx="311" cy="64" r="15"/><circle class="dot" cx="311" cy="64" r="5.5"/>
+          <text x="460" y="68">UPS-01 · FUENTE</text>
+        </g>
+        <g class="hot" data-k="meter" tabindex="0" role="button" aria-label="Medidor de energía">
+          <line x1="86" y1="64" x2="86" y2="20" stroke="currentColor" stroke-width=".9" opacity=".3"/>
+          <circle class="ring" cx="86" cy="64" r="15"/><circle class="dot" cx="86" cy="64" r="5.5"/>
+          <text x="98" y="20">JE-08 · MEDIDOR</text>
+        </g>
+        <g class="hot" data-k="nvme" tabindex="0" role="button" aria-label="Disco NVMe">
+          <line x1="76" y1="202" x2="30" y2="202" stroke="currentColor" stroke-width=".9" opacity=".3"/>
+          <circle class="ring" cx="76" cy="202" r="15"/><circle class="dot" cx="76" cy="202" r="5.5"/>
+          <text x="24" y="206" text-anchor="end">SSD</text>
+        </g>
+        <g class="hot" data-k="glands" tabindex="0" role="button" aria-label="Entrada de cables">
+          <line x1="200" y1="330" x2="452" y2="330" stroke="currentColor" stroke-width=".9" opacity=".3"/>
+          <circle class="ring" cx="200" cy="330" r="15"/><circle class="dot" cx="200" cy="330" r="5.5"/>
+          <text x="460" y="334">ENTRADA DE CABLES</text>
+        </g>
+      </svg>
+    </div>
+    <div class="card card-p detail" id="d-nodo"></div>
+  </div>
+</section>
+
+<!-- ═══ 02 ═══ -->
+<section id="instrumentos">
+  <div class="shead"><span class="stag">02</span><h2>Los instrumentos, uno por uno</h2></div>
+  <p class="sdesc">Las etiquetas siguen la convención que usa cualquier ingeniero de refrigeración:
+    <b class="g" data-g="isa">TT</b> es transmisor de temperatura, PT de presión, JE de energía,
+    VE de vibración, ZS de posición. Pulsa cualquiera para ver la ficha completa.</p>
+  <div class="panelgrid">
+    <div class="igrid" id="igrid"></div>
+    <div class="card card-p detail" id="d-ins"></div>
+  </div>
+</section>
+
+<!-- ═══ 03 ═══ -->
+<section id="implantacion">
+  <div class="shead"><span class="stag">03</span><h2>Dónde va cada cosa</h2></div>
+  <p class="sdesc">El mismo nodo sirve para los dos escenarios; solo cambia lo que se le enchufa.
+    Pulsa los puntos del plano para ver por qué van exactamente ahí.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-t="tienda" role="tab" aria-selected="true">Tienda</button>
+    <button class="tab" data-t="frio" role="tab" aria-selected="false">Cuarto frío</button>
+  </div>
+  <div class="panelgrid">
+    <div class="card stage" id="plan"></div>
+    <div class="card card-p detail" id="d-plan"></div>
+  </div>
+</section>
+
+<!-- ═══ 04 ═══ -->
+<section id="presupuesto">
+  <div class="shead"><span class="stag">04</span><h2>Cuánto cuesta</h2></div>
+  <p class="sdesc">Órdenes de magnitud en dólares, sin impuestos ni mano de obra. Sirven para
+    orientar una conversación, no para cotizar en firme: eso exige visitar el sitio.</p>
+  <div class="card card-p">
+    <div class="calc">
+      <div>
+        <div class="field"><label for="s1">Tiendas a instrumentar</label>
+          <div class="stepper"><button type="button" data-s="tiendas" data-d="-1" aria-label="Menos tiendas">−</button>
+            <div class="val" id="v-tiendas">1</div>
+            <button type="button" data-s="tiendas" data-d="1" aria-label="Más tiendas">+</button></div></div>
+        <div class="field"><label for="s2">Cámaras por tienda</label>
+          <div class="stepper"><button type="button" data-s="camaras" data-d="-1" aria-label="Menos cámaras">−</button>
+            <div class="val" id="v-camaras">4</div>
+            <button type="button" data-s="camaras" data-d="1" aria-label="Más cámaras">+</button></div></div>
+        <div class="field"><label for="s3">Cámaras frigoríficas</label>
+          <div class="stepper"><button type="button" data-s="frios" data-d="-1" aria-label="Menos cuartos fríos">−</button>
+            <div class="val" id="v-frios">2</div>
+            <button type="button" data-s="frios" data-d="1" aria-label="Más cuartos fríos">+</button></div></div>
+        <div class="dnote" id="calcnote"></div>
+      </div>
+      <div class="bill" id="bill"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 05 ═══ -->
+<section id="placa">
+  <div class="shead"><span class="stag">05</span><h2>Por qué esta placa y no otra</h2></div>
+  <p class="sdesc">La pregunta que sale siempre. La respuesta corta: es la más barata que corre el
+    detector y el modelo que razona <b>a la vez</b>, dentro de un armario de almacén y sin
+    refrigeración especial.</p>
+  <div class="scroller"><table>
+    <thead><tr><th>Opción</th><th>Cómputo IA</th><th>Memoria útil</th><th>Consumo</th><th>Coste</th><th>Veredicto</th></tr></thead>
+    <tbody>
+      <tr><td>Raspberry Pi 5</td><td class="n">sin GPU útil</td><td class="n">8 GB sin <b class="g" data-g="cuda">CUDA</b></td><td class="n">12 W</td><td class="n">80 $</td>
+        <td>Vale para leer sensores. Para vídeo iría a 1–2 imágenes por segundo y el modelo grande ni arranca.</td></tr>
+      <tr class="pick"><td>Jetson Orin Nano 8 GB <span class="chip ok">ELEGIDA</span></td><td class="n">40–67 <b class="g" data-g="tops">TOPS</b></td><td class="n">~6 GB</td><td class="n">7–25 W</td><td class="n">250 $</td>
+        <td>El punto justo. Corre detector y modelo de razonamiento simultáneamente, sin cuadro refrigerado.</td></tr>
+      <tr><td>Jetson Orin NX 16 GB</td><td class="n">100–157 TOPS</td><td class="n">~13 GB</td><td class="n">10–40 W</td><td class="n">700–900 $</td>
+        <td>La ruta de crecimiento. El doble de memoria: aquí sí cabe un modelo de 7B. Mismo software, solo se cambia la placa.</td></tr>
+      <tr><td>Mini-PC con RTX 4060</td><td class="n">mucho mayor</td><td class="n">8 GB VRAM</td><td class="n">150–250 W</td><td class="n">900–1.200 $</td>
+        <td>Potente, pero es un equipo de escritorio: tamaño, ventiladores, polvo y ocho veces más consumo.</td></tr>
+      <tr class="no"><td>Solo nube <span class="chip no">DESCARTADA</span></td><td class="n">ilimitado</td><td class="n">ilimitada</td><td class="n">—</td><td class="n">recurrente</td>
+        <td>Obliga a subir vídeo continuo: ~200 GB al día por tienda, retardo de segundos, y todo se cae con internet.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>
+  Los dibujos son esquemas técnicos, no fotografías de producto: así se ve exactamente qué es cada
+  pieza y dónde se monta, sin depender de la foto de catálogo de un fabricante concreto. Latencias y
+  consumos son valores de referencia para JetPack 6.2 a 25 W, a confirmar con un banco de pruebas en
+  el equipo real. Precios orientativos en dólares, sin impuestos ni instalación.
+</footer>
+</div>
+
+<div id="pop" role="tooltip"></div>
+
+<script>
+/* ── glosario ─────────────────────────── */
+const G={
+ isa:["Etiquetas ISA-5.1","La norma internacional para nombrar instrumentos en una planta. La primera letra dice qué se mide, la segunda qué hace el aparato. Un técnico de refrigeración lee TT-01 y sabe al instante que es una sonda de temperatura."],
+ poe:["PoE","Alimentación sobre Ethernet. Un solo cable de red lleva a la vez los datos y la corriente que necesita la cámara. Reduce a la mitad el trabajo de cableado."],
+ rtsp:["RTSP","El idioma estándar con el que una cámara IP emite su vídeo. Si una cámara solo habla con la app de su fabricante, no nos sirve."],
+ modbus:["Modbus","El protocolo industrial de toda la vida para hablar con sensores y medidores. Abierto, sencillo y lo lleva casi todo."],
+ cuda:["CUDA","La tecnología que permite usar una tarjeta gráfica NVIDIA para cálculo, no solo para dibujar. Sin ella, un modelo de IA va cientos de veces más lento."],
+ tops:["TOPS","Billones de operaciones por segundo. Es la medida de potencia bruta para IA, como los caballos de un motor."],
+ vlm:["Modelo de visión y lenguaje","Un ChatGPT que además ve imágenes. Le pasas unas fotos y una pregunta, y contesta con una frase: «cogió un producto, leyó la etiqueta y lo devolvió»."],
+ int4:["INT4 / W4A16","Formas de guardar el modelo ocupando menos. Es lo mismo que guardar una foto en JPEG en vez de sin comprimir: pierde un pelín de precisión y ocupa cuatro veces menos."],
+ delta:["ΔT del evaporador","La diferencia de temperatura entre el aire que entra al evaporador y el que sale. Cuando esa diferencia baja poco a poco, la batería se está congelando. Es el aviso más temprano que existe."],
+ recal:["Recalentamiento","Cuánto se ha calentado el gas refrigerante por encima de su punto de ebullición. Si sube despacio durante días, hay una fuga."],
+ duty:["Duty cycle","El porcentaje de tiempo que el compresor está funcionando. Si sube sin que suba la temperatura exterior, algo va mal."],
+ mg:["Minutos-grado","Cuánto tiempo y con cuánta intensidad el producto estuvo por encima de su límite. Es la cifra que mira un auditor sanitario, no el pico máximo."],
+ haccp:["HACCP","El sistema sanitario obligatorio de control de puntos críticos en alimentación. Aquí significa: hay umbrales de temperatura que son ley y nunca dependen de la IA."],
+ nvme:["NVMe","Un disco de estado sólido rápido. Los modelos y el vídeo en curso no caben —ni aguantan las escrituras— en una tarjeta de memoria normal."],
+ base:["Línea base","El patrón de funcionamiento normal que el sistema aprende de esa instalación concreta. Sin ella no puede saber qué es anormal."],
+ fp:["Falso positivo","Una alarma que salta sin que pasara nada. Es el principal motivo por el que se abandonan estos sistemas: si suena en vano, dejan de mirarla."]
+};
+const pop=document.getElementById('pop');let popT=null;
+function showPop(el){
+  const k=el.dataset.g,d=G[k];if(!d)return;
+  pop.innerHTML='<b>'+d[0]+'</b>'+d[1];pop.classList.add('on');
+  const r=el.getBoundingClientRect(),pw=Math.min(290,innerWidth-24);
+  pop.style.width=pw+'px';
+  let l=r.left+scrollX+r.width/2-pw/2;
+  l=Math.max(12,Math.min(l,scrollX+innerWidth-pw-12));
+  pop.style.left=l+'px';pop.style.top=(r.bottom+scrollY+9)+'px';
+}
+function hidePop(){pop.classList.remove('on')}
+document.querySelectorAll('.g').forEach(el=>{
+  el.setAttribute('tabindex','0');
+  el.addEventListener('mouseenter',()=>{clearTimeout(popT);showPop(el)});
+  el.addEventListener('mouseleave',()=>{popT=setTimeout(hidePop,120)});
+  el.addEventListener('focus',()=>showPop(el));
+  el.addEventListener('blur',hidePop);
+  el.addEventListener('click',e=>{e.preventDefault();showPop(el)});
+});
+pop.addEventListener('mouseenter',()=>clearTimeout(popT));
+pop.addEventListener('mouseleave',hidePop);
+addEventListener('scroll',hidePop,{passive:true});
+
+/* ── dibujos ──────────────────────────── */
+const S=(b)=>'<svg viewBox="0 0 120 60" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+b+'</svg>';
+const ART={
+ domo:S('<path d="M32 30h56"/><path d="M36 30a24 24 0 0 1 48 0"/><circle cx="60" cy="22" r="8"/><circle cx="60" cy="22" r="3" fill="currentColor"/><path d="M60 30v10"/><path d="M44 44h32"/>'),
+ bala:S('<rect x="34" y="20" width="46" height="22" rx="11"/><circle cx="80" cy="31" r="9"/><circle cx="80" cy="31" r="4" fill="currentColor"/><path d="M46 42v8h-12"/><rect x="24" y="46" width="12" height="8" rx="2"/>'),
+ frigo:S('<rect x="34" y="20" width="46" height="22" rx="11"/><circle cx="80" cy="31" r="9"/><circle cx="80" cy="31" r="4" fill="currentColor"/><path d="M22 16l6 6-6 6M30 16l6 6-6 6" stroke-width="1.2"/><path d="M46 42v8h-12"/>'),
+ rtd:S('<rect x="54" y="8" width="12" height="30" rx="6"/><circle cx="60" cy="14" r="2.5" fill="currentColor"/><rect x="48" y="38" width="24" height="8" rx="2"/><path d="M60 46v6h28"/>'),
+ sht:S('<rect x="34" y="16" width="52" height="28" rx="3"/><rect x="50" y="23" width="20" height="14" rx="2"/><path d="M53 27h14M53 30h14M53 33h14" stroke-width="1"/><circle cx="40" cy="50" r="2.4" fill="currentColor"/><circle cx="52" cy="50" r="2.4" fill="currentColor"/><circle cx="64" cy="50" r="2.4" fill="currentColor"/><circle cx="76" cy="50" r="2.4" fill="currentColor"/>'),
+ presion:S('<circle cx="52" cy="30" r="18"/><path d="M52 30l9-9"/><circle cx="52" cy="30" r="2.5" fill="currentColor"/><path d="M52 48v6"/><path d="M70 30h20"/><path d="M86 26l6 4-6 4"/>'),
+ termopar:S('<path d="M30 44l22-22 10 10 12-12"/><circle cx="30" cy="44" r="3.5" fill="currentColor"/><path d="M74 20h16M74 20l-4-4M74 20l-4 4" stroke-width="1.2"/><path d="M24 44h-6"/>'),
+ medidor:S('<rect x="20" y="16" width="40" height="34" rx="3"/><rect x="26" y="22" width="28" height="11" rx="1.5"/><circle cx="28" cy="43" r="2.2" fill="currentColor"/><circle cx="38" cy="43" r="2.2" fill="currentColor"/><circle cx="48" cy="43" r="2.2" fill="currentColor"/><path d="M92 33a14 14 0 1 0-14 14" stroke-width="3"/><path d="M92 33l8-6"/>'),
+ vibra:S('<rect x="40" y="22" width="30" height="18" rx="4"/><circle cx="55" cy="31" r="5"/><path d="M51 40v8h8v-8"/><path d="M78 24a12 12 0 0 1 0 14M86 19a20 20 0 0 1 0 24" stroke-width="1.2"/><path d="M32 24a12 12 0 0 0 0 14" stroke-width="1.2"/>'),
+ micro:S('<rect x="48" y="14" width="24" height="30" rx="12"/><path d="M40 34a20 20 0 0 0 40 0"/><path d="M60 54v-10"/><path d="M50 54h20"/><path d="M88 22a14 14 0 0 1 0 20" stroke-width="1.2"/>'),
+ reed:S('<rect x="26" y="24" width="26" height="14" rx="2"/><rect x="68" y="24" width="26" height="14" rx="2"/><path d="M52 31h16" stroke-dasharray="3 3"/><path d="M39 38v10M81 38v10"/>'),
+ jetson:S('<rect x="16" y="12" width="88" height="38" rx="3"/><rect x="42" y="20" width="36" height="22" rx="2"/><circle cx="60" cy="31" r="7"/><path d="M36 20v22M30 20v22M90 20v22M84 20v22" stroke-width="1"/><rect x="46" y="6" width="28" height="6" rx="1"/>'),
+ switch:S('<rect x="18" y="20" width="84" height="24" rx="3"/><rect x="26" y="27" width="10" height="10" rx="1"/><rect x="42" y="27" width="10" height="10" rx="1"/><rect x="58" y="27" width="10" height="10" rx="1"/><rect x="74" y="27" width="10" height="10" rx="1"/><path d="M60 44v8"/>'),
+ nvme:S('<rect x="22" y="24" width="76" height="16" rx="2"/><path d="M30 40v6M86 24v-6" stroke-width="1"/><rect x="28" y="28" width="8" height="8" rx="1" fill="currentColor" stroke="none"/><path d="M96 32h8" stroke-width="1.2"/>'),
+ ups:S('<rect x="24" y="18" width="72" height="28" rx="3"/><path d="M62 24l-8 12h10l-8 10" stroke-width="1.6"/><rect x="30" y="24" width="14" height="16" rx="1.5"/><path d="M36 46v6"/>')
+};
+
+/* ── datos ────────────────────────────── */
+const NODO={
+ jetson:{tag:"NE-00",n:"Jetson Orin Nano 8 GB",p:"250 $",art:"jetson",
+  d:[["Qué es","El computador que piensa. Una placa de NVIDIA del tamaño de una postal, con tarjeta gráfica integrada."],
+     ["Dónde va","Sobre una bandeja dentro del armario, con su disipador y ventilador siempre montados."],
+     ["Consumo","25 W en modo máximo. Menos que una bombilla antigua."],
+     ["Por qué esta","Es la más barata que corre el detector de vídeo y el modelo que razona al mismo tiempo."]],
+  note:"<b>Arranca sin escritorio.</b> Dejar el entorno gráfico activo cuesta unos 800 MB de memoria que en este equipo no sobran."},
+ switch:{tag:"SW-01",n:"Conmutador PoE de 5 puertos",p:"60 $",art:"switch",
+  d:[["Qué hace","Reparte red y corriente a las cámaras por un único cable."],
+     ["Dónde va","Justo encima de la Jetson, en el mismo armario."],
+     ["Por qué así","Sin él harían falta dos cables y un enchufe junto a cada cámara. Es la mitad del coste de instalación."]],
+  note:"<b>Cuenta el presupuesto de vatios.</b> Cuatro cámaras consumen unos 30 W: el conmutador tiene que poder darlos todos a la vez."},
+ ups:{tag:"UPS-01",n:"Fuente de 12 V con batería",p:"90 $",art:"ups",
+  d:[["Qué hace","Mantiene el nodo vivo durante un corte de luz."],
+     ["Dónde va","En el carril DIN, arriba del armario."],
+     ["Por qué importa","Un microcorte es justo cuando el compresor arranca mal. Perder ese momento es perder el evento que había que capturar."]],
+  note:"<b>No hace falta que aguante horas.</b> Con dos o tres minutos basta para cerrar bien los archivos y avisar de que se fue la luz."},
+ meter:{tag:"JE-08",n:"Medidor de energía Modbus",p:"120 $",art:"medidor",
+  d:[["Qué mide","Consumo, factor de potencia, desequilibrio entre fases y número de arranques."],
+     ["Dónde va","En el carril DIN, con las pinzas abrazando los cables del cuadro."],
+     ["Por qué importa","El consumo eléctrico delata un condensador sucio semanas antes de que suba la temperatura."]],
+  note:"<b>Las pinzas se montan sin cortar el cable.</b> No hay que dejar la instalación sin corriente para ponerlas."},
+ nvme:{tag:"SSD",n:"Disco NVMe de 500 GB",p:"70 $",art:"nvme",
+  d:[["Qué guarda","Los modelos, el búfer de vídeo y la cola de eventos pendientes de subir."],
+     ["Dónde va","En la ranura M.2 de la propia placa."],
+     ["Por qué no una tarjeta","Ni el tamaño ni la resistencia a escrituras de una microSD aguantan esto. Se rompen en meses."]],
+  note:"<b>Es lo que permite sobrevivir sin red.</b> Si internet cae, el nodo sigue grabando eventos aquí y los envía cuando vuelve."},
+ glands:{tag:"—",n:"Entrada de cables",p:"incluido",art:"switch",
+  d:[["Qué es","Los pasamuros por donde entran cámaras, sondas y red sin romper la estanqueidad."],
+     ["Dónde va","En la cara inferior del armario, siempre abajo."],
+     ["Por qué abajo","Para que el agua de condensación escurra hacia fuera y no hacia dentro."]],
+  note:"<b>El armario es IP54.</b> Protege de polvo y salpicaduras, que es exactamente lo que hay en un almacén."}
+};
+
+const INS=[
+ {k:"domo",tag:"VC-01",n:"Cámara IP domo",sub:"Pasillos de tienda",p:"70–150 $",art:"domo",cls:"tienda",
+  d:[["Qué ve","Personas, producto y gestos en el pasillo. 1080p con <b class='g' data-g='rtsp'>RTSP</b>."],
+     ["Dónde va","Techo de pasillo, a 2,8–3,5 m, en ángulo de 30 a 45°."],
+     ["Alimentación","<b class='g' data-g='poe'>PoE</b>: un solo cable de red."],
+     ["Por qué esta","Es discreta y no se puede reorientar de un manotazo. En sala de ventas eso importa."]],
+  note:"<b>Nunca cenital pura.</b> Mirando en vertical desde arriba, las personas se aplanan y el análisis de postura deja de funcionar."},
+ {k:"bala",tag:"VC-02",n:"Cámara IP tipo bala",sub:"Entradas y muelles",p:"70–150 $",art:"bala",cls:"tienda",
+  d:[["Qué ve","Entradas, cajas y zonas de carga, con más alcance."],
+     ["Dónde va","Pared o poste, orientada al flujo de entrada."],
+     ["Extra","Visión nocturna por infrarrojos, útil en muelles y almacenes."],
+     ["Por qué esta","Cubre más distancia que una domo y aguanta mejor la intemperie."]],
+  note:"<b>Cuidado con el contraluz.</b> Apuntada contra un ventanal, la cámara solo ve siluetas negras y el detector falla."},
+ {k:"frigo",tag:"VC-03",n:"Cámara para baja temperatura",sub:"Interior del cuarto frío",p:"180–320 $",art:"frigo",cls:"frio",
+  d:[["Qué ve","Hielo, charcos, puertas mal cerradas y producto tapando el evaporador."],
+     ["Dónde va","Dentro de la cámara frigorífica, con carcasa calefactada."],
+     ["Rango","Debe estar homologada hasta −25 °C. Una cámara normal se empaña y muere."],
+     ["Extra","Lee por OCR el display del controlador cuando no hay Modbus disponible."]],
+  note:"<b>Es la que confirma la alarma.</b> Antes de despertar a un técnico a las 3 de la mañana, se mira la imagen y se comprueba que es real."},
+ {k:"rtd",tag:"TT-01/03",n:"Sonda de temperatura PT1000",sub:"Aire, a tres alturas",p:"25 $ c/u",art:"rtd",cls:"frio",
+  d:[["Qué mide","Temperatura del aire con precisión de una décima de grado."],
+     ["Dónde va","Tres unidades a distinta altura en la pared, lejos de corrientes."],
+     ["Rango","Aguanta hasta −40 °C sin perder precisión."],
+     ["Por qué tres","Para detectar estratificación: el aire frío cae y arriba puede haber varios grados de más."]],
+  note:"<b>El error clásico:</b> ponerla pegada a la puerta o al chorro del ventilador. Ahí mide el aire, no el producto. Añade una sonda dentro de un bloque de glicol para saber qué le pasa de verdad a la carne."},
+ {k:"sht",tag:"TT/MT-04",n:"Sensor de temperatura y humedad",sub:"Un punto, dos medidas",p:"20 $ c/u",art:"sht",cls:"frio",
+  d:[["Qué mide","Temperatura y humedad relativa en el mismo punto."],
+     ["Dónde va","A media altura, en la zona central de la cámara."],
+     ["Por qué la humedad","Una humedad alta y sostenida significa escarcha en formación y merma de peso del producto."],
+     ["Modelo","SHT31 o SHT45, ambos con salida digital directa."]],
+  note:"<b>La humedad es la que avisa de la puerta.</b> Sube en segundos cuando alguien la deja abierta, mucho antes de que la temperatura se mueva."},
+ {k:"presion",tag:"PT-05/06",n:"Transductor de presión",sub:"Aspiración y descarga",p:"90 $ c/u",art:"presion",cls:"frio",
+  d:[["Qué mide","Presión del refrigerante a la entrada y la salida del compresor."],
+     ["Dónde va","Roscado en las tomas de servicio del circuito frigorífico."],
+     ["Señal","4–20 mA, el estándar industrial de toda la vida."],
+     ["Para qué sirve","Con la presión y la temperatura se calcula el <b class='g' data-g='recal'>recalentamiento</b>, que es lo que delata una fuga."]],
+  note:"<b>Lo instala un frigorista, no un electricista.</b> Hay que abrir el circuito de refrigerante y eso exige carnet y recuperación de gas."},
+ {k:"termopar",tag:"TE-07",n:"Termopar tipo K",sub:"Línea de descarga",p:"50 $",art:"termopar",cls:"frio",
+  d:[["Qué mide","Temperatura del gas a la salida del compresor, que puede pasar de 100 °C."],
+     ["Dónde va","Abrazado a la tubería de descarga, con aislante encima."],
+     ["Por qué un termopar","Una sonda normal no llega a esas temperaturas."],
+     ["Qué detecta","Sobrecalentamiento del compresor, que es la antesala de una avería cara."]],
+  note:"<b>El aislante no es opcional.</b> Sin él mide una mezcla de tubería y aire ambiente, y el dato no vale para nada."},
+ {k:"medidor",tag:"JE-08",n:"Medidor de energía + pinzas",sub:"Cuadro eléctrico",p:"120 $",art:"medidor",cls:"frio",
+  d:[["Qué mide","kWh, factor de potencia, desequilibrio entre fases y arranques por hora."],
+     ["Dónde va","En el carril DIN del cuadro; las pinzas abrazan los cables de fase."],
+     ["Protocolo","<b class='g' data-g='modbus'>Modbus</b> RTU o TCP."],
+     ["Qué detecta","Condensador sucio, <b class='g' data-g='duty'>duty cycle</b> anómalo y ciclado corto."]],
+  note:"<b>Aquí está el ahorro que se ve en factura.</b> Un condensador sucio se paga solo en electricidad mucho antes de provocar una avería."},
+ {k:"vibra",tag:"VE-09",n:"Acelerómetro MEMS",sub:"Cuerpo del compresor",p:"55 $",art:"vibra",cls:"frio",
+  d:[["Qué mide","Vibración a más de 3,2 kHz de muestreo."],
+     ["Dónde va","Atornillado directamente al cuerpo del compresor, nunca sobre la carcasa."],
+     ["Qué detecta","Deterioro de rodamientos, desalineación y holguras."],
+     ["Antelación","Semanas antes del fallo. Es el sensor que más margen da."]],
+  note:"<b>Si se pega con cinta, no sirve.</b> El acoplamiento tiene que ser rígido o la señal de alta frecuencia se pierde por el camino."},
+ {k:"micro",tag:"SE-10",n:"Micrófono MEMS",sub:"Junto al compresor",p:"25 $",art:"micro",cls:"frio",
+  d:[["Qué escucha","El sonido de la sala de máquinas a 16 kHz."],
+     ["Dónde va","A medio metro del compresor, apuntando al equipo."],
+     ["Qué detecta","Fugas de gas, golpe de líquido y ventiladores rozando."],
+     ["Ventaja","Es un canal independiente: oye cosas que ninguna sonda de temperatura puede ver."]],
+  note:"<b>Es el más barato de todos y detecta lo que nadie más ve.</b> Un silbido de fuga aparece en el audio semanas antes que en la presión."},
+ {k:"reed",tag:"ZS-11",n:"Contacto de puerta",sub:"Marco de la puerta",p:"15 $",art:"reed",cls:"frio",
+  d:[["Qué detecta","Si la puerta está abierta o cerrada, y cuánto tiempo lleva así."],
+     ["Dónde va","Un imán en la hoja y el contacto en el marco."],
+     ["Coste","Es el sensor más barato de toda la instalación."],
+     ["Por qué es clave","Sin él no se puede distinguir una avería real de alguien que dejó la puerta abierta."]],
+  note:"<b>Sin este contacto, la mitad de las alarmas son falsas.</b> Quince dólares que evitan que el sistema pierda credibilidad el primer mes."}
+];
+
+const PLANES={
+ tienda:{
+  svg:`<svg viewBox="0 0 560 330" role="img" aria-label="Planta de tienda">
+   <rect x="14" y="14" width="500" height="272" fill="none" stroke="currentColor" stroke-width="2.2" opacity=".85"/>
+   <g fill="currentColor" opacity=".08">
+     <path d="M74 30 L14 168 L172 168 Z"/><path d="M254 30 L194 168 L352 168 Z"/>
+     <path d="M434 30 L374 168 L514 168 Z"/><path d="M104 268 L30 156 L200 156 Z"/></g>
+   <g fill="currentColor" opacity=".1" stroke="currentColor" stroke-opacity=".3">
+     <rect x="64" y="84" width="176" height="16"/><rect x="64" y="126" width="176" height="16"/>
+     <rect x="288" y="84" width="176" height="16"/><rect x="288" y="126" width="176" height="16"/>
+     <rect x="64" y="168" width="176" height="16"/><rect x="288" y="168" width="176" height="16"/></g>
+   <g font-family="ui-monospace,monospace" font-size="9.5" fill="currentColor" opacity=".55">
+     <text x="152" y="79" text-anchor="middle">LACTEOS</text><text x="376" y="79" text-anchor="middle">BEBIDAS</text>
+     <text x="152" y="163" text-anchor="middle">DESPENSA</text><text x="376" y="163" text-anchor="middle">LIMPIEZA</text>
+     <text x="196" y="232" text-anchor="middle">CAJAS</text></g>
+   <g fill="none" stroke="currentColor" stroke-opacity=".35">
+     <rect x="64" y="212" width="76" height="24"/><rect x="158" y="212" width="76" height="24"/><rect x="252" y="212" width="76" height="24"/></g>
+   <rect x="410" y="279" width="86" height="14" fill="var(--paper)" stroke="currentColor" stroke-width="2.6"/>
+   <text x="453" y="308" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="currentColor" opacity=".65">ENTRADA</text>
+   <rect x="368" y="204" width="138" height="60" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3" opacity=".6"/>
+   <text x="437" y="254" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="currentColor" opacity=".55">TRASTIENDA</text>
+   <g class="hot" data-k="c1" tabindex="0" role="button" aria-label="Cámara 1"><circle class="ring" cx="74" cy="30" r="14"/><circle class="dot" cx="74" cy="30" r="5.5"/><text x="74" y="52" text-anchor="middle">VC-01</text></g>
+   <g class="hot" data-k="c2" tabindex="0" role="button" aria-label="Cámara 2"><circle class="ring" cx="254" cy="30" r="14"/><circle class="dot" cx="254" cy="30" r="5.5"/><text x="254" y="52" text-anchor="middle">VC-02</text></g>
+   <g class="hot" data-k="c3" tabindex="0" role="button" aria-label="Cámara 3"><circle class="ring" cx="434" cy="30" r="14"/><circle class="dot" cx="434" cy="30" r="5.5"/><text x="434" y="52" text-anchor="middle">VC-03</text></g>
+   <g class="hot" data-k="c4" tabindex="0" role="button" aria-label="Cámara de cajas"><circle class="ring" cx="104" cy="268" r="14"/><circle class="dot" cx="104" cy="268" r="5.5"/><text x="104" y="258" text-anchor="middle">VC-04</text></g>
+   <g class="hot" data-k="nodo" tabindex="0" role="button" aria-label="Nodo de borde"><circle class="ring" cx="437" cy="228" r="14"/><circle class="dot" cx="437" cy="228" r="5.5"/><text x="437" y="222" text-anchor="middle">NE-00</text></g>
+  </svg>`,
+  d:{
+   c1:{tag:"VC-01",n:"Cámara de pasillo — lácteos",p:"70–150 $",
+    d:[["Cubre","Dos góndolas enfrentadas y el pasillo entero."],["Altura","2,8 a 3,5 m, en ángulo de 30 a 45°."],
+       ["Qué mide aquí","Permanencia, interacción con el estante y huecos de reposición."]],
+    note:"<b>Solapa un 15 % con la cámara vecina.</b> Si no, el seguimiento pierde a la persona justo al cambiar de pasillo y se rompe el recorrido."},
+   c2:{tag:"VC-02",n:"Cámara de pasillo — central",p:"70–150 $",
+    d:[["Cubre","Zona de mayor tránsito de la tienda."],["Por qué aquí","Es el punto que más datos de recorrido aporta."],
+       ["Qué mide aquí","Rutas dominantes y mapa de calor."]],
+    note:"<b>Esta es la que más valor da el primer mes.</b> El mapa de calor sale de aquí y es lo que primero convence a un gerente."},
+   c3:{tag:"VC-03",n:"Cámara de pasillo — bebidas",p:"70–150 $",
+    d:[["Cubre","Pasillo de bebidas y refrigerados de bebida."],["Por qué aquí","Alta rotación: es donde antes se ven roturas de stock."],
+       ["Qué mide aquí","Reposición y conversión de estante."]],
+    note:"<b>Evita el contraluz.</b> Si hay ventanal al fondo, gira la cámara o el detector solo verá siluetas."},
+   c4:{tag:"VC-04",n:"Cámara de cajas y entrada",p:"70–150 $",
+    d:[["Cubre","Línea de cajas y flujo de entrada."],["Tipo","Aquí conviene una bala, por alcance."],
+       ["Qué mide aquí","Aforo, colas y tiempo de espera."]],
+    note:"<b>El dato de colas es el que se paga solo.</b> Dice a qué hora abrir la segunda caja, con datos en vez de intuición."},
+   nodo:{tag:"NE-00",n:"Nodo de borde en trastienda",p:"~1.100 $ el conjunto",
+    d:[["Qué hay dentro","Jetson, conmutador PoE, batería y disco."],["Por qué aquí","Cerca del cuadro eléctrico y del punto de red, y fuera de la vista del público."],
+       ["Cableado","Un cable de red por cámara, todos convergen aquí."]],
+    note:"<b>Deja 60 cm libres delante del armario.</b> Suena obvio y es el problema más frecuente en la puesta en marcha."}}},
+ frio:{
+  svg:`<svg viewBox="0 0 560 330" role="img" aria-label="Corte de cuarto frío">
+   <rect x="64" y="30" width="380" height="212" fill="none" stroke="currentColor" stroke-width="2.2" opacity=".85"/>
+   <rect x="74" y="40" width="360" height="192" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/>
+   <text x="254" y="22" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="currentColor" opacity=".5">PANEL AISLANTE 100 mm</text>
+   <rect x="154" y="48" width="200" height="36" rx="3" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".65"/>
+   <g fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"><circle cx="194" cy="66" r="12"/><circle cx="254" cy="66" r="12"/><circle cx="314" cy="66" r="12"/></g>
+   <text x="254" y="99" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="currentColor" opacity=".55">EVAPORADOR</text>
+   <g fill="currentColor" opacity=".09" stroke="currentColor" stroke-opacity=".3">
+     <rect x="114" y="150" width="72" height="72"/><rect x="204" y="150" width="72" height="72"/><rect x="294" y="150" width="72" height="72"/></g>
+   <text x="240" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="currentColor" opacity=".5">PRODUCTO PALETIZADO</text>
+   <rect x="54" y="140" width="14" height="102" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".7"/>
+   <rect x="470" y="44" width="52" height="54" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".6"/>
+   <circle cx="496" cy="71" r="15" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/>
+   <text x="496" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="currentColor" opacity=".55">CONDENSADOR</text>
+   <rect x="470" y="152" width="52" height="48" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".6"/>
+   <text x="496" y="214" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="currentColor" opacity=".55">COMPRESOR</text>
+   <path d="M444 71h26M444 176h26" stroke="currentColor" stroke-width="2" opacity=".5"/>
+   <g class="hot" data-k="tt" tabindex="0" role="button" aria-label="Sondas de temperatura">
+     <circle class="ring" cx="392" cy="128" r="14"/><circle class="dot" cx="392" cy="128" r="5.5"/><text x="392" y="150" text-anchor="middle">TT-01/03</text></g>
+   <g class="hot" data-k="dt" tabindex="0" role="button" aria-label="Delta T del evaporador">
+     <circle class="ring" cx="174" cy="88" r="14"/><circle class="dot" cx="174" cy="88" r="5.5"/><text x="174" y="112" text-anchor="middle">ΔT</text></g>
+   <g class="hot" data-k="puerta" tabindex="0" role="button" aria-label="Contacto de puerta">
+     <circle class="ring" cx="61" cy="152" r="14"/><circle class="dot" cx="61" cy="152" r="5.5"/><text x="61" y="136" text-anchor="middle">ZS-11</text></g>
+   <g class="hot" data-k="comp" tabindex="0" role="button" aria-label="Sensores del compresor">
+     <circle class="ring" cx="496" cy="176" r="14"/><circle class="dot" cx="496" cy="176" r="5.5"/><text x="496" y="246" text-anchor="middle">VE-09 · SE-10</text></g>
+   <g class="hot" data-k="cam" tabindex="0" role="button" aria-label="Cámara interior">
+     <circle class="ring" cx="96" cy="62" r="14"/><circle class="dot" cx="96" cy="62" r="5.5"/><text x="96" y="46" text-anchor="middle">VC-03</text></g>
+   <g class="hot" data-k="cuadro" tabindex="0" role="button" aria-label="Cuadro eléctrico">
+     <circle class="ring" cx="254" cy="286" r="14"/><circle class="dot" cx="254" cy="286" r="5.5"/><text x="254" y="310" text-anchor="middle">JE-08 · CUADRO</text></g>
+  </svg>`,
+  d:{
+   tt:{tag:"TT-01/03",n:"Tres sondas de aire",p:"25 $ c/u",
+    d:[["Dónde","Pared, a tres alturas distintas."],["Por qué tres","El aire frío cae: arriba puede haber varios grados de diferencia."],
+       ["Extra","Una cuarta sonda dentro de un bloque de glicol simula el producto real."]],
+    note:"<b>Lejos del ventilador y de la puerta.</b> Ahí medirías el aire en movimiento, no la temperatura que sufre la carne."},
+   dt:{tag:"TT-04/05",n:"ΔT del evaporador",p:"50 $ el par",
+    d:[["Qué es","Dos sondas: una a la entrada del evaporador y otra a la salida."],
+       ["Qué detecta","<b class='g' data-g='delta'>La diferencia entre ambas</b> baja poco a poco cuando la batería se congela."],
+       ["Antelación","De uno a tres días antes de que el cuarto empiece a perder temperatura."]],
+    note:"<b>Es la señal más temprana de toda la instalación.</b> Si solo pudieras poner dos sondas en todo el cuarto frío, pondrías estas."},
+   puerta:{tag:"ZS-11",n:"Contacto de puerta",p:"15 $",
+    d:[["Qué es","Un imán en la hoja y un contacto en el marco."],
+       ["Para qué","Distinguir una avería real de una puerta que alguien dejó abierta."],
+       ["Coste","El sensor más barato y uno de los más rentables."]],
+    note:"<b>Sin él, la mitad de las alarmas son falsas.</b> Y un sistema que da <b class='g' data-g='fp'>falsos positivos</b> se deja de mirar en dos semanas."},
+   comp:{tag:"VE-09 · SE-10 · PT · TE",n:"Instrumentación del compresor",p:"~225 $ el conjunto",
+    d:[["Qué se monta","Acelerómetro, micrófono, dos transductores de presión y un termopar."],
+       ["Dónde","Sobre el cuerpo del compresor y en las tomas de servicio del circuito."],
+       ["Qué detecta","Rodamientos, fugas, sobrecalentamiento y ciclado corto."]],
+    note:"<b>Las presiones las instala un frigorista con carnet.</b> Hay que abrir el circuito de refrigerante: no es trabajo de electricista."},
+   cam:{tag:"VC-03",n:"Cámara interior de baja temperatura",p:"180–320 $",
+    d:[["Qué ve","Hielo, charcos, estiba incorrecta y puertas mal cerradas."],
+       ["Requisito","Homologada hasta −25 °C, con carcasa calefactada."],
+       ["Extra","Lee el display del controlador por OCR si no hay Modbus."]],
+    note:"<b>Su papel real es confirmar.</b> Antes de escalar una alarma de madrugada, se mira la imagen y se comprueba que no es un falso aviso."},
+   cuadro:{tag:"JE-08",n:"Medidor en el cuadro eléctrico",p:"120 $",
+    d:[["Qué mide","Consumo, arranques por hora y desequilibrio de fases."],
+       ["Dónde","Carril DIN del cuadro; pinzas sobre los cables de fase."],
+       ["Qué detecta","Condensador sucio y <b class='g' data-g='duty'>duty cycle</b> anómalo."]],
+    note:"<b>Hay que normalizar por temperatura exterior.</b> Un consumo alto con 38 °C fuera es normal; el mismo consumo con 18 °C es un condensador sucio."}}}
+};
+
+/* ── render ───────────────────────────── */
+function detailHTML(o){
+  return '<span class="dtag">'+o.tag+'</span><h3>'+o.n+'</h3>'+
+    (o.p?'<div class="dprice">'+o.p+'</div>':'')+
+    '<dl style="margin-top:14px">'+o.d.map(r=>'<div class="drow"><dt>'+r[0]+'</dt><dd>'+r[1]+'</dd></div>').join('')+'</dl>'+
+    (o.note?'<div class="dnote">'+o.note+'</div>':'');
+}
+function bindG(root){
+  root.querySelectorAll('.g:not([tabindex])').forEach(el=>{
+    el.setAttribute('tabindex','0');
+    el.addEventListener('mouseenter',()=>{clearTimeout(popT);showPop(el)});
+    el.addEventListener('mouseleave',()=>{popT=setTimeout(hidePop,120)});
+    el.addEventListener('focus',()=>showPop(el));
+    el.addEventListener('blur',hidePop);
+    el.addEventListener('click',e=>{e.preventDefault();showPop(el)});
+  });
+}
+const EMPTY='<p class="empty">Pulsa un punto del plano<br>para ver su ficha</p>';
+
+/* 01 nodo */
+const dNodo=document.getElementById('d-nodo');
+dNodo.innerHTML=detailHTML(NODO.jetson);bindG(dNodo);
+document.querySelectorAll('#nodo .hot').forEach(h=>{
+  const pick=()=>{
+    document.querySelectorAll('#nodo .hot').forEach(x=>x.classList.remove('sel'));
+    h.classList.add('sel');dNodo.innerHTML=detailHTML(NODO[h.dataset.k]);bindG(dNodo);
+  };
+  h.addEventListener('click',pick);
+  h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}});
+});
+document.querySelector('#nodo .hot[data-k="jetson"]').classList.add('sel');
+
+/* 02 instrumentos */
+const grid=document.getElementById('igrid'),dIns=document.getElementById('d-ins');
+INS.forEach((it,i)=>{
+  const b=document.createElement('button');
+  b.className='ins'+(i===0?' sel':'');b.type='button';
+  b.innerHTML=ART[it.art]+'<span class="tag">'+it.tag+'</span><span class="nm">'+it.n+
+    '</span><span class="sub">'+it.sub+'</span><span class="pz">'+it.p+'</span>';
+  b.addEventListener('click',()=>{
+    grid.querySelectorAll('.ins').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
+    dIns.innerHTML=detailHTML(it);bindG(dIns);
+  });
+  grid.appendChild(b);
+});
+dIns.innerHTML=detailHTML(INS[0]);bindG(dIns);
+
+/* 03 planes */
+const plan=document.getElementById('plan'),dPlan=document.getElementById('d-plan');
+function loadPlan(t){
+  plan.innerHTML=PLANES[t].svg;dPlan.innerHTML=EMPTY;
+  const hots=[...plan.querySelectorAll('.hot')];
+  const select=h=>{
+    hots.forEach(x=>x.classList.remove('sel'));
+    h.classList.add('sel');dPlan.innerHTML=detailHTML(PLANES[t].d[h.dataset.k]);bindG(dPlan);
+  };
+  hots.forEach(h=>{
+    h.addEventListener('click',()=>select(h));
+    h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(h)}});
+  });
+  if(hots.length)select(hots[0]);
+}
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-selected','false')});
+    t.classList.add('on');t.setAttribute('aria-selected','true');loadPlan(t.dataset.t);
+  });
+});
+loadPlan('tienda');
+
+/* 04 presupuesto */
+const st={tiendas:1,camaras:4,frios:2};
+const P={jetson:250,nvme:70,cam:110,switch:60,armario:150,ups:90,cable:220,
+         sondas:165,presion:230,medidor:120,vibra:80,puerta:140,camfrio:250};
+function money(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+' $'}
+function calc(){
+  const nodosT=st.tiendas;
+  const nodosF=Math.max(0,Math.ceil(st.frios/5));
+  const L=[];
+  if(nodosT){
+    L.push(['Nodos de tienda (Jetson + disco)',nodosT,(P.jetson+P.nvme)*nodosT]);
+    L.push(['Cámaras IP',st.tiendas*st.camaras,P.cam*st.tiendas*st.camaras]);
+    L.push(['Switch PoE, armario y fuente',nodosT,(P.switch+P.armario+P.ups)*nodosT]);
+    L.push(['Cableado y montaje en tienda',nodosT,P.cable*nodosT]);
+  }
+  if(st.frios){
+    L.push(['Nodos de sala de máquinas',nodosF,(P.jetson+P.nvme)*nodosF]);
+    L.push(['Sondas de temperatura y humedad',st.frios,P.sondas*st.frios]);
+    L.push(['Presión y termopar',st.frios,P.presion*st.frios]);
+    L.push(['Medidor de energía + pinzas',st.frios,P.medidor*st.frios]);
+    L.push(['Vibración y micrófono',st.frios,P.vibra*st.frios]);
+    L.push(['Puerta, deshielo y pasarela',st.frios,P.puerta*st.frios]);
+    L.push(['Cámara de baja temperatura',st.frios,P.camfrio*st.frios]);
+  }
+  const tot=L.reduce((a,r)=>a+r[2],0);
+  document.getElementById('bill').innerHTML=
+    (L.length?L.map(r=>'<div class="bline"><span>'+r[0]+' <span style="opacity:.55">×'+r[1]+'</span></span><span>'+money(r[2])+'</span></div>').join(''):
+      '<p class="empty">Añade al menos una tienda o un cuarto frío</p>')+
+    (L.length?'<div class="btotal"><span>Total en equipos</span><span class="n">'+money(tot)+'</span></div>':'');
+  const pts=st.tiendas*st.camaras+st.frios;
+  document.getElementById('calcnote').innerHTML= pts?
+    '<b>'+(nodosT+nodosF)+' nodo'+(nodosT+nodosF===1?'':'s')+' para '+pts+' punto'+(pts===1?'':'s')+' vigilado'+(pts===1?'':'s')+'.</b> '+
+    'Sale a <b>'+money(Math.round(tot/pts))+'</b> por punto. Una sola Jetson atiende hasta 4 cámaras de vídeo o 5 cámaras frigoríficas: '+
+    'por eso el coste por punto baja cuanto más grande es la instalación.' :
+    '<b>Sube alguno de los contadores</b> para ver el desglose.';
+  ['tiendas','camaras','frios'].forEach(k=>document.getElementById('v-'+k).textContent=st[k]);
+}
+document.querySelectorAll('.stepper button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const k=b.dataset.s,d=+b.dataset.d;
+    const min=k==='camaras'?1:0,max=k==='camaras'?8:40;
+    st[k]=Math.max(min,Math.min(max,st[k]+d));calc();
+  });
+});
+calc();
+
+/* nav activo */
+const secs=[...document.querySelectorAll('section')],links=[...document.querySelectorAll('nav a')];
+const io=new IntersectionObserver(es=>{
+  es.forEach(e=>{if(e.isIntersecting){
+    links.forEach(l=>l.classList.toggle('on',l.getAttribute('href')==='#'+e.target.id));
+  }});
+},{rootMargin:'-20% 0px -70% 0px'});
+secs.forEach(s=>io.observe(s));
+</script>
+
+</body>
+</html>
